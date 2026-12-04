@@ -4,24 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Администрирование - СТАНКИН</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/tailwind.css">
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="apple-touch-icon" href="assets/favicon.png">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#4a5a90',
-                        'primary-hover': '#3b4d96',
-                        'text-main': '#1f2937',
-                        'sidebar-bg': 'rgba(255, 255, 255, 0.4)',
-                    },
-                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-                }
-            }
-        }
-    </script>
     <style>
         body::before {
             content: '';
@@ -249,7 +234,7 @@
     </main>
 </div>
 
-<!-- Модалка: импорт группы -->
+<!-- Модалка: импорт группы
 <div id="importGroupModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
     <div class="bg-white rounded-[18px] shadow-2xl max-w-md w-full mx-4 p-6 relative">
         <button onclick="closeImportGroupModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-500 hover:bg-gray-100">✕</button>
@@ -261,6 +246,32 @@
         </p>
         <button onclick="closeImportGroupModal()" class="w-full py-3 rounded-xl text-sm font-medium text-white bg-primary hover:bg-primary-hover transition-colors shadow-sm">
             Понятно
+        </button>
+    </div>
+</div> -->
+<!-- Модалка: импорт группы -->
+<div id="importGroupModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
+    <div class="bg-white rounded-[18px] shadow-2xl max-w-lg w-full mx-4 p-6 relative">
+        <button onclick="closeImportGroupModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-500 hover:bg-gray-100">✕</button>
+        <h2 class="text-lg font-semibold mb-2">Импорт студентов из Excel</h2>
+        <p class="text-sm text-gray-500 mb-4">
+            Файл должен содержать колонки: <strong>ФИО</strong>, <strong>Логин</strong>, <strong>Пароль</strong>, <strong>Группа</strong>.
+            Первая строка — заголовки. <br> (Если пароля нет, будет установлен "12345").
+        </p>
+
+        <div class="mb-4">
+            <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" 
+                   class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 transition-all cursor-pointer">
+        </div>
+
+        <div id="importPreview" class="hidden mb-4 max-h-40 overflow-y-auto border border-gray-200 rounded-xl p-2 bg-gray-50 text-xs">
+            <!-- Сюда будет выводиться превью данных -->
+        </div>
+
+        <div id="importError" class="hidden mb-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"></div>
+        
+        <button id="submitImportBtn" class="w-full py-3 rounded-xl text-sm font-medium text-white bg-primary hover:bg-primary-hover transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            Загрузить и создать
         </button>
     </div>
 </div>
@@ -292,8 +303,8 @@
         </button>
     </div>
 </div>
-
-<script src="js/adminPan.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script type="module" src="js/adminPan.js"></script>
 
 </body>
 </html>

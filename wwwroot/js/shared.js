@@ -67,11 +67,11 @@ export async function apiFetch(url, options) {
 export function renderChatList(filter) {
     const chatListEl = $('#chatList');
     if (!chatListEl) return;
+
     const { chats, activeChatId } = chatState;
-    chatListEl.innerHTML = '';
     const q = (filter || '').toLowerCase();
     const list = chats.filter(c => !q || c.title.toLowerCase().includes(q));
-
+    chatListEl.innerHTML = '';
     if (!list.length) {
         chatListEl.innerHTML =
             '<div class="text-center text-text-muted text-sm py-8 px-4 select-none">' +
@@ -79,40 +79,25 @@ export function renderChatList(filter) {
             '<div>Нет чатов</div></div>';
         return;
     }
-
+    const template = document.getElementById('tmpl-chat-item');
+    const fragment = document.createDocumentFragment();
     list.forEach(c => {
-        const isActive = c.idChat === activeChatId;
-        const item = document.createElement('div');
-        item.className =
-            'chat-item flex items-center px-[15px] py-3 rounded-md-base cursor-pointer ' +
-            'transition-colors duration-200 mb-[5px] relative hover:bg-[#f8f9fa]' +
-            (isActive ? ' chat-item-active bg-[#eef2ff]' : '');
-
-        const avatar = document.createElement('div');
-        avatar.className = 'w-12 h-12 rounded-full bg-[#e5e7eb] flex items-center justify-center text-[#9ca3af] text-2xl mr-[15px] shrink-0';
-        avatar.innerHTML = '<i class="ph ph-users-three"></i>';
-
-        const infoWrap = document.createElement('div');
-        infoWrap.className = 'flex-1 min-w-0';
-
-        const nameDiv = document.createElement('div');
-        nameDiv.className = 'chat-name font-medium text-[15px] text-text-main mb-1 truncate';
-        nameDiv.textContent = c.title;
-
-        const lastDiv = document.createElement('div');
-        lastDiv.className = 'chat-last text-[13px] text-text-muted truncate';
-        lastDiv.textContent = c.membersCount + ' ' +
+        // Клонируем шаблон
+        const clone = template.content.cloneNode(true);
+        const item = clone.querySelector('.chat-item');
+        
+        if (c.idChat === activeChatId) {
+            item.classList.add('chat-item-active', 'bg-[#eef2ff]');
+        }
+        clone.querySelector('.chat-name').textContent = c.title;
+        clone.querySelector('.chat-last').textContent = c.membersCount + ' ' +
             plural(c.membersCount, 'участник', 'участника', 'участников') +
             (c.isOpen ? '' : ' • закрыт');
 
-        infoWrap.appendChild(nameDiv);
-        infoWrap.appendChild(lastDiv);
-        item.appendChild(avatar);
-        item.appendChild(infoWrap);
-
         item.addEventListener('click', () => selectChat(c.idChat));
-        chatListEl.appendChild(item);
+        fragment.appendChild(clone);
     });
+    chatListEl.appendChild(fragment);
 }
 
 // ========== ВЫБОР ЧАТА ==========
@@ -168,10 +153,9 @@ export async function loadMessages(chatId) {
     try {
         const res = await apiFetch(`/api/chats/${chatId}/messages`);
         msgs = await res.json();
-    } catch (e) {}
+    } catch (e) { return; }
     
-    messagesAreaEl.innerHTML = '';
-
+    // Если чат пустой
     if (!msgs || !msgs.length) {
         messagesAreaEl.innerHTML =
             '<div class="flex-1 flex flex-col items-center justify-center text-text-muted select-none gap-2">' +
@@ -179,56 +163,77 @@ export async function loadMessages(chatId) {
             '<div class="text-base">Чат пока пустой</div></div>';
         return;
     }
+    
+    const currentChatId = messagesAreaEl.dataset.chatId;
+    const isSameChat = String(chatId) === currentChatId;
+    
+    if (!isSameChat) {
+        messagesAreaEl.innerHTML = '';
+        messagesAreaEl.dataset.chatId = String(chatId);
+        messagesAreaEl.dataset.msgCount = '0';
+    }
+
+    const currentCount = parseInt(messagesAreaEl.dataset.msgCount || '0', 10);
+    
+    if (isSameChat && msgs.length === currentCount) {
+        return;
+    }
+    const messagesToRender = isSameChat ? msgs.slice(currentCount) : msgs;
+    
+    if (!messagesToRender.length) return;
 
     const user = chatState.user;
     const fragment = document.createDocumentFragment();
-
-    msgs.forEach(m => {
+    const tmplOwn = document.getElementById('tmpl-message-own');
+    const tmplOther = document.getElementById('tmpl-message-other');
+    messagesToRender.forEach(m => {
         const isOwn = m.idUser === user.idUser;
-        const wrap = document.createElement('div');
+        const template = isOwn ? tmplOwn : tmplOther;
+        
+        const clone = template.content.cloneNode(true);
+        const msgWrap = clone.querySelector('.message-item');
+        
+        msgWrap.dataset.id = m.idMessage;
+        msgWrap.dataset.userid = m.idUser;
+        msgWrap.dataset.text = m.info;
 
         if (isOwn) {
-            wrap.className = 'flex items-end max-w-[440px] self-end flex-row-reverse max-md:max-w-[90%]';
-            const bubble = document.createElement('div');
-            bubble.className = 'px-4 py-3 rounded-md-base text-sm leading-snug bg-msg-own text-white rounded-br-[4px] shadow-bubble-other bubble-text';
-            bubble.textContent = m.info;
-            wrap.appendChild(bubble);
+            clone.querySelector('.bubble-text').textContent = m.info;
         } else {
-            wrap.className = 'flex items-end max-w-[440px] self-start max-md:max-w-[90%]';
-            const avatar = document.createElement('div');
-            avatar.className = 'w-9 h-9 rounded-full bg-[#e5e7eb] flex items-center justify-center text-[#9ca3af] text-[22px] mr-[10px] mb-[2px] shrink-0';
-            avatar.innerHTML = '<i class="ph ph-user"></i>';
-
-            const col = document.createElement('div');
-            col.className = 'flex flex-col';
-
-            const author = document.createElement('div');
-            author.className = 'text-xs text-text-muted mb-1 ml-1 leading-tight';
-            author.textContent = m.authorName || 'Пользователь';
-
-            const bubble = document.createElement('div');
-            bubble.className = 'px-4 py-3 rounded-md-base text-sm leading-snug bg-white text-text-main rounded-bl-[4px] border border-[#f0f0f0] shadow-bubble-other bubble-text';
-            bubble.textContent = m.info;
-
-            col.appendChild(author);
-            col.appendChild(bubble);
-            wrap.appendChild(avatar);
-            wrap.appendChild(col);
+            clone.querySelector('.text-text-muted').textContent = m.authorName || 'Пользователь';
+            clone.querySelector('.bubble-text').textContent = m.info;
         }
-        fragment.appendChild(wrap);
+        fragment.appendChild(clone);
     });
-    
     messagesAreaEl.appendChild(fragment);
+    messagesAreaEl.dataset.msgCount = String(msgs.length);
     messagesAreaEl.scrollTop = messagesAreaEl.scrollHeight;
 }
 
-// ========== ОТПРАВКА СООБЩЕНИЯ ==========
 export async function sendMessage() {
     const messageInput = $('#message');
     const text = messageInput.value.trim();
     const { activeChatId, user } = chatState;
     if (!text || !activeChatId) return;
     
+    // В РЕЖИМЕ РЕДАКТИРОВАНИЯ
+    if (editingMessageId) {
+        const msgEl = document.querySelector(`.message-item[data-id="${editingMessageId}"] .bubble-text`);
+        if (msgEl) {
+            msgEl.textContent = text;
+            msgEl.closest('.message-item').dataset.text = text; 
+        }
+        
+        editingMessageId = null;
+        messageInput.value = '';
+        messageInput.style.height = 'auto';
+        $('#editBanner').classList.add('hidden');
+        
+        showToast('Сообщение изменено (демо-режим)', 'info');
+        return;
+    }
+    
+    // ОБЫЧНАЯ ОТПРАВКА
     try {
         const res = await apiFetch('/api/messages', {
             method: 'POST',
@@ -249,6 +254,14 @@ export async function sendMessage() {
 export const handleAttachFile = () => showToast('Загрузка файлов в разработке', 'info');
 export const handleVoiceMessage = () => showToast('Голосовые сообщения в разработке', 'info');
 export const handleVideoCall = () => showToast('Видеозвонки в разработке', 'info');
+export const handleAttachImage = () => { showToast('Отправка изображений в разработке', 'info'); closeAttachMenu(); };
+export const handleAttachVideo = () => { showToast('Отправка видео в разработке', 'info'); closeAttachMenu(); };
+export const handleAttachDocument = () => { showToast('Отправка файлов в разработке', 'info'); closeAttachMenu(); };
+
+const closeAttachMenu = () => {
+    const menu = $('#attachMenu');
+    if (menu) menu.classList.add('hidden');
+};
 
 // ========== ОБЩИЕ ОБРАБОТЧИКИ ==========
 export function setupSharedChatHandlers() {
@@ -259,6 +272,10 @@ export function setupSharedChatHandlers() {
     const attachBtn = $('#attachBtn');
     const voiceBtn = $('#voiceBtn');
     const videoBtn = $('#videoBtn');
+    const attachMenu = $('#attachMenu');
+    const attachImageBtn = $('#attachImageBtn');
+    const attachVideoBtn = $('#attachVideoBtn');
+    const attachFileBtn = $('#attachFileBtn');
 
     if (sendBtn) sendBtn.addEventListener('click', sendMessage);
     
@@ -286,7 +303,35 @@ export function setupSharedChatHandlers() {
         if (localStorage.getItem('sidebarHidden') === 'true') $('#sidebar').classList.add('sidebar-hidden');
     }
 
-    if (attachBtn) attachBtn.addEventListener('click', handleAttachFile);
+    // --- ЛОГИКА МЕНЮ СКРЕПКИ ---
+    if (attachBtn && attachMenu) {
+        attachBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); 
+            if (!attachMenu.classList.contains('hidden')) {
+                attachMenu.classList.add('hidden');
+                return;
+            }
+            const rect = attachBtn.getBoundingClientRect();
+            attachMenu.style.bottom = (window.innerHeight - rect.top + 10) + 'px';
+            attachMenu.style.left = rect.left + 'px';
+            attachMenu.classList.remove('hidden');
+        });
+    }
+
+    if (attachImageBtn) attachImageBtn.addEventListener('click', handleAttachImage);
+    if (attachVideoBtn) attachVideoBtn.addEventListener('click', handleAttachVideo);
+    if (attachFileBtn) attachFileBtn.addEventListener('click', handleAttachDocument);
+
+    // Закрытие меню при клике в любое другое место
+    document.addEventListener('click', (e) => {
+        if (attachMenu && !attachMenu.classList.contains('hidden')) {
+            // Если кликнули не по меню и не по кнопке открытия
+            if (!attachMenu.contains(e.target) && e.target !== attachBtn) {
+                attachMenu.classList.add('hidden');
+            }
+        }
+    });
+
     if (voiceBtn) voiceBtn.addEventListener('click', handleVoiceMessage);
     if (videoBtn) videoBtn.addEventListener('click', handleVideoCall);
 
@@ -306,6 +351,125 @@ export function setupSharedChatHandlers() {
         });
     });
 }
+// ========== КОНТЕКСТНОЕ МЕНЮ СООБЩЕНИЙ ==========
+let activeContextMsg = null;
+let editingMessageId = null; // Храним ID сообщения, которое редактируем
+
+document.addEventListener('contextmenu', (e) => {
+    const msgItem = e.target.closest('.message-item');
+    if (!msgItem) return;
+
+    e.preventDefault(); 
+    e.stopPropagation();
+
+    activeContextMsg = {
+        id: parseInt(msgItem.dataset.id),
+        userId: parseInt(msgItem.dataset.userid),
+        text: msgItem.dataset.text
+    };
+
+    const isOwn = activeContextMsg.userId === chatState.user.idUser;
+    const isTeacher = chatState.user.role === 'teacher';
+
+    const editBtn = $('#ctxEditBtn');
+    const readBtn = $('#ctxReadBtn');
+    const delBtn = $('#ctxDeleteBtn');
+    const menu = $('#messageContextMenu');
+
+    // Логика отображения кнопок
+    editBtn.classList.toggle('hidden', !isOwn);
+    readBtn.classList.toggle('hidden', !isOwn);
+    delBtn.classList.toggle('hidden', !(isOwn || isTeacher));
+
+    menu.classList.remove('hidden');
+    
+    // Позиционирование
+    const menuWidth = 224;
+    const menuHeight = 120;
+    let x = e.clientX;
+    let y = e.clientY;
+    if (x + menuWidth > window.innerWidth) x -= menuWidth;
+    if (y + menuHeight > window.innerHeight) y -= menuHeight;
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+});
+
+document.addEventListener('click', () => {
+    $('#messageContextMenu')?.classList.add('hidden');
+});
+
+// ========== ОБРАБОТЧИКИ ДЕЙСТВИЙ ==========
+document.addEventListener('DOMContentLoaded', () => {
+    const input = $('#message');
+
+    // 1. РЕДАКТИРОВАНИЕ (Включает режим как в ТГ)
+    $('#ctxEditBtn')?.addEventListener('click', () => {
+        if (!activeContextMsg) return;
+        
+        editingMessageId = activeContextMsg.id;
+        input.value = activeContextMsg.text;
+        input.focus();
+        
+        input.setSelectionRange(input.value.length, input.value.length);
+        
+        $('#editBanner').classList.remove('hidden');
+        $('#editBanner').classList.add('flex');
+        $('#messageContextMenu').classList.add('hidden');
+        
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    });
+
+    // Отмена редактирования
+    $('#cancelEditBtn')?.addEventListener('click', () => {
+        editingMessageId = null;
+        input.value = '';
+        input.style.height = 'auto';
+        $('#editBanner').classList.add('hidden');
+        $('#editBanner').classList.remove('flex');
+    });
+
+    // 2. КТО ПРОЧИТАЛ
+    $('#ctxReadBtn')?.addEventListener('click', () => {
+        if (!activeContextMsg) return;
+        
+        const modal = $('#readStatusModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        
+        $('#messageContextMenu').classList.add('hidden');
+    });
+
+    // 3. УДАЛЕНИЕ
+    $('#ctxDeleteBtn')?.addEventListener('click', () => {
+        if (!activeContextMsg) return;
+        // Показываем модалку подтверждения
+        const modal = $('#deleteMessageModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        $('#messageContextMenu').classList.add('hidden');
+    });
+
+    // Отмена удаления
+    $('#cancelDeleteBtn')?.addEventListener('click', () => {
+        const modal = $('#deleteMessageModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    });
+
+    // Подтверждение удаления (Заглушка)
+    $('#confirmDeleteBtn')?.addEventListener('click', () => {
+        const modal = $('#deleteMessageModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        
+        // Имитация удаления с экрана (удаляем DOM-элемент)
+        const msgEl = document.querySelector(`.message-item[data-id="${activeContextMsg.id}"]`);
+        if (msgEl) msgEl.remove();
+        
+        showToast('Сообщение удалено (демо-режим)', 'info');
+    });
+});
 
 // ========== ИНИЦИАЛИЗАЦИЯ ==========
 export async function initSharedChat(user) {

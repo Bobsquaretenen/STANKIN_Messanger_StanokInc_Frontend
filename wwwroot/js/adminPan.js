@@ -210,8 +210,8 @@
 
                 const cells = tr.querySelectorAll('td');
 
-                cells[0].textContent = s.login || '—';
-                cells[1].textContent = s.fullName || '—';
+                cells[0].textContent = s.fullName || '—';
+                cells[1].textContent = s.login || '—';
 
                 const passWrap = document.createElement('div');
                 passWrap.className = 'flex items-center gap-2';
@@ -287,12 +287,20 @@
     async function removeStudent(idUser) {
         if (!confirm('Удалить студента из системы?')) return;
         try {
-            await fetch('/api/admin/users/' + idUser, { method: 'DELETE' });
+            const res = await fetch('/api/admin/users/' + idUser, { method: 'DELETE' });
+            if (!res.ok) {
+                console.error('Ошибка при удалении:', res.status);
+                alert('Не удалось удалить студента. Ошибка сервера.');
+                return;
+            }
             logAction('delete', 'Удалён студент', '');
             await loadStudyGroups();
             if (currentGroupName) openGroupEdit(currentGroupName);
             loadStats();
-        } catch (e) {}
+        } catch (e) {
+            console.error(e);
+            alert('Ошибка соединения');
+        }
     }
 
     window.deleteCurrentGroup = async function() {
@@ -433,12 +441,20 @@
     async function removeTeacher(id, name) {
         if (!confirm('Удалить преподавателя «' + (name || '') + '»?')) return;
         try {
-            await fetch('/api/admin/users/' + id, { method: 'DELETE' });
+            const res = await fetch('/api/admin/users/' + id, { method: 'DELETE' });
+            if (!res.ok) {
+                console.error('Ошибка при удалении:', res.status);
+                alert('Не удалось удалить преподавателя. Ошибка сервера.');
+                return;
+            }
             logAction('delete', 'Удалён преподаватель', name || '');
             await loadTeachers();
             renderTeachersTable();
             loadStats();
-        } catch (e) {}
+        } catch (e) {
+            console.error(e);
+            alert('Ошибка соединения');
+        }
     }
 
     // ---------- Модалка: добавить преподавателя ---------- 
@@ -530,15 +546,167 @@
         if (el) el.addEventListener('input', hideAddTeacherError);
     });
 
-    // ---------- Импорт группы ----------
-    window.closeImportGroupModal = () => $('#importGroupModal').classList.remove('visible');
-    window.submitImportGroup = () => {
-        showToast('Импорт из Excel в демо-версии не реализован. Используйте API.', 'info');
+        // ---------- Импорт группы ----------
+    let parsedExcelData = []; // Временное хранилище распарсенных данных
+
+    window.closeImportGroupModal = () => {
         $('#importGroupModal').classList.remove('visible');
+        $('#excelFileInput').value = ''; // Очищаем инпут
+        $('#importPreview').classList.add('hidden');
+        $('#importPreview').innerHTML = '';
+        $('#importError').classList.add('hidden');
+        $('#submitImportBtn').disabled = true;
+        parsedExcelData = [];
     };
+
     if ($('#importGroupBtn')) {
         $('#importGroupBtn').addEventListener('click', () => $('#importGroupModal').classList.add('visible'));
     }
+
+        // Обработка выбора файла
+    $('#excelFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const errorEl = $('#importError');
+        const previewEl = $('#importPreview');
+        const submitBtn = $('#submitImportBtn');
+        
+        errorEl.classList.add('hidden');
+        previewEl.classList.add('hidden');
+        submitBtn.disabled = true;
+        parsedExcelData = [];
+
+        try {
+            const data = await file.arrayBuffer();
+            const workbook = XLSX.read(data);
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const json = XLSX.utils.sheet_to_json(worksheet);
+            
+            if (!json.length) throw new Error('Файл пуст');
+
+            const validUsers = [];
+            const seenLogins = new Set(); // Для проверки дубликатов
+            let errorsCount = 0;
+
+            json.forEach((row) => {
+                const fullName = row['ФИО'] || row['ФИО '] || row['fullName'];
+                const login = row['Логин'] || row['login'];
+                const password = row['Пароль'] || row['password'] || '12345';
+                const studyGroup = row['Группа'] || row['studyGroup'] || null;
+
+                // 1. Проверяем наличие обязательных полей
+                if (!fullName || !login) {
+                    errorsCount++;
+                    return; 
+                }
+
+                const cleanLogin = String(login).trim();
+
+                // 2. Проверяем на дубликаты логинов ВНУТРИ файла
+                if (seenLogins.has(cleanLogin)) {
+                    errorsCount++;
+                    return; // Пропускаем, если логин уже встречался
+                }
+
+                seenLogins.add(cleanLogin);
+
+                // 3. Очищаем группу от пробелов
+                let cleanGroup = null;
+                if (studyGroup) {
+                    cleanGroup = String(studyGroup).trim().toUpperCase(); 
+                    if (cleanGroup === '') cleanGroup = null;
+                }
+
+                validUsers.push({
+                    fullName: String(fullName).trim(),
+                    login: cleanLogin,
+                    password: String(password).trim(),
+                    studyGroup: cleanGroup,
+                    role: 'student'
+                });
+            });
+
+            if (validUsers.length === 0) {
+                throw new Error('Не найдено валидных строк. Возможно, все логины дублируются или пусты.');
+            }
+
+            parsedExcelData = validUsers;
+
+            // Показываем превью
+            previewEl.innerHTML = `
+                <div class="font-bold mb-1 text-green-700">Готово к импорту: ${validUsers.length} студентов.</div>
+                ${errorsCount ? `<div class="text-red-500 mb-1">Пропущено строк (дубликаты логинов или пустые ФИО): ${errorsCount}</div>` : ''}
+                <div class="text-gray-500 mt-2">Пример данных:</div>
+                <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                    ${validUsers.slice(0, 5).map(u => `<li>${escapeHtml(u.fullName)} (${escapeHtml(u.login)}) — ${escapeHtml(u.studyGroup || 'Без группы')}</li>`).join('')}
+                </ul>
+            `;
+            previewEl.classList.remove('hidden');
+            
+            submitBtn.disabled = false;
+            submitBtn.textContent = `Создать ${validUsers.length} студентов`;
+
+        } catch (err) {
+            errorEl.textContent = err.message || 'Ошибка при чтении файла.';
+            errorEl.classList.remove('hidden');
+        }
+    });
+
+    $('#submitImportBtn').addEventListener('click', async function() {
+        if (!parsedExcelData.length) return;
+
+        const btn = this;
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Загрузка...';
+        
+        const errorEl = $('#importError');
+        errorEl.classList.add('hidden');
+
+        let successCount = 0;
+        let failCount = 0;
+        let lastErrorMsg = '';
+
+        // Отправляем по одному (чтобы сервер не захлебнулся от параллельных запросов)
+        for (const userData of parsedExcelData) {
+            try {
+                const res = await fetch('/api/admin/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(userData)
+                });
+                
+                if (res.ok) {
+                    successCount++;
+                } else {
+                    failCount++;
+                    // Пытаемся прочитать ошибку от C# бэкенда
+                    try {
+                        const errJson = await res.json();
+                        if (errJson && errJson.error) lastErrorMsg = errJson.error;
+                    } catch (e) {}
+                }
+            } catch (e) {
+                failCount++;
+            }
+        }
+
+        closeImportGroupModal();
+        showToast(`Успешно создано: ${successCount}. Ошибок: ${failCount}.`, successCount > 0 ? 'info' : 'error');
+        
+        if (failCount > 0 && lastErrorMsg) {
+            setTimeout(() => showToast(`Причина: ${lastErrorMsg}`, 'error'), 3500);
+        }
+
+        await loadStudyGroups();
+        renderGroupsTable();
+        loadStats();
+        
+        btn.textContent = originalText;
+        btn.disabled = false;
+    });
 
     // ---------- Поиск ----------
     $('#group-search').addEventListener('input', renderGroupsTable);
