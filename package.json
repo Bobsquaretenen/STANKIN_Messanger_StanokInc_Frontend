@@ -21,5 +21,8 @@
   "homepage": "https://github.com/SHA-suv/STANKIN_Messanger_StanokInc_Frontend#readme",
   "devDependencies": {
     "tailwindcss": "^3.4.1"
+  },
+  "dependencies": {
+    "@phosphor-icons/web": "^2.1.2"
   }
 }

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Видеозвонок - СТАНКИН</title>
+    <link rel="stylesheet" href="lib/phosphor/regular/style.css">
+    <link rel="stylesheet" href="lib/phosphor/fill/style.css">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+</head>
+<body class="h-screen w-screen flex flex-col text-white bg-[#0f1115] font-sans overflow-hidden">
+
+    <header class="h-16 px-6 bg-[#1a1d24] border-b border-gray-800 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-4">
+            <span class="font-medium text-gray-200">
+                Звонок для текущего чата: 
+                <span id="chatTitleDisplay" class="text-white font-bold ml-1">...</span>
+            </span>
+            <div class="flex items-center gap-2 text-gray-400 font-mono bg-gray-800/50 px-3 py-1 rounded-lg text-sm">
+                <i class="ph ph-timer text-lg"></i>
+                <span id="callTimer">00:00</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 p-4 relative flex items-center justify-center min-h-0">
+        <div class="grid grid-cols-3 grid-rows-3 gap-3 w-full h-full max-w-[1400px] max-h-[80vh] aspect-video">
+
+            <div class="relative bg-[#1a1d24] rounded-xl border border-[#2d3139] overflow-hidden flex items-center justify-center min-w-0 min-h-0 shadow-lg">
+                <video id="localVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover z-10 hidden"></video>
+                
+                <div id="localPlaceholder" class="absolute inset-0 flex items-center justify-center z-0">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gray-700 flex items-center justify-center text-2xl sm:text-3xl font-bold text-gray-300">
+                        Я
+                    </div>
+                </div>
+                
+                <div class="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-black/60 backdrop-blur-md px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-2 z-20">
+                    <span>Вы</span>
+                    <i class="ph ph-microphone-slash text-red-400 hidden" id="localMicMutedIcon"></i>
+                </div>
+            </div>
+
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+            <div class="bg-[#1a1d24]/50 rounded-xl border-2 border-solid border-gray-800/50 min-w-0 min-h-0"></div>
+        </div>
+    </main>
+    <footer class="h-24 bg-[#1a1d24] border-t border-gray-800 flex items-center justify-center shrink-0 z-10">
+        <div class="flex items-center gap-3 sm:gap-4 bg-gray-900/80 px-4 py-3 rounded-2xl border border-gray-700/50 shadow-2xl">
+            
+            <button id="toggleMicBtn" title="Включить/выключить микрофон" class="w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
+                <i class="ph ph-microphone-slash text-xl text-red-400"></i>
+            </button>
+            
+            <button id="toggleCamBtn" title="Включить/выключить камеру" class="w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
+                <i class="ph ph-video-camera-slash text-xl text-red-400"></i>
+            </button>
+            
+            <button id="shareScreenBtn" title="Начать/остановить демонстрацию экрана" class="w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
+                <i class="ph ph-monitor text-xl text-white"></i>
+            </button>
+            
+            <button id="endCallBtn" title="Завершить звонок" class="w-16 h-12 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 ml-2 shadow-lg shadow-red-500/20">
+                <i class="ph ph-phone-disconnect text-xl text-white"></i>
+            </button>
+        </div>
+    </footer>
+    
+    <div id="screenShareOverlay" class="fixed top-0 left-0 right-0 bottom-[96px] z-[100] bg-[#0f1115]/95 backdrop-blur-md hidden items-center justify-center p-6">
+        <div class="relative w-full h-full flex items-center justify-center">
+            <video id="screenShareVideo" autoplay playsinline class="max-w-full max-h-full object-contain rounded-xl shadow-[0_0_50px_rgba(0,0,0,0.5)] border border-gray-700"></video>
+            <div id="shareBanner" class="absolute top-4 left-4 bg-black/60 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-3 transition-opacity duration-200">
+                <i class="ph ph-monitor text-blue-400 text-lg"></i>
+                <span>Вы демонстрируете экран</span>
+                <button id="closeShareBannerBtn" class="ml-2 w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/20 transition-colors" title="Скрыть уведомление">
+                    <i class="ph ph-x text-white"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="js/call.js"></script>
+</body>
+</html>

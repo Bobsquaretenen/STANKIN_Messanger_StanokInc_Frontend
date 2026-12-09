@@ -12,7 +12,7 @@ export const plural = (n, one, few, many) => {
     return many;
 };
 
-// Всплывающие уведомления (Toast)
+// ========== ВСПЛЫВАЮЩИЕ УВЕДОМЛЕНИЯ ==========
 export function showToast(message, type = 'error') {
     let container = document.getElementById('toast-container');
     if (!container) {
@@ -31,14 +31,14 @@ export function showToast(message, type = 'error') {
     }, 3000);
 }
 
-// ========== ГЛОБАЛЬНОЕ СОСТОЯНИЕ (внутри модуля) ==========
+// ========== ГЛОБАЛЬНОЕ СОСТОЯНИЕ ==========
 export const chatState = {
     chats: [],
     activeChatId: null,
     user: null
 };
 
-// Хук для специфики ролей (устанавливается из chatS.js или chatT.js)
+// ========== ХУК ДЛЯ РОЛЕЙ ==========
 let onChatSelectedHook = null;
 export function setOnChatSelected(hook) {
     onChatSelectedHook = hook;
@@ -82,7 +82,6 @@ export function renderChatList(filter) {
     const template = document.getElementById('tmpl-chat-item');
     const fragment = document.createDocumentFragment();
     list.forEach(c => {
-        // Клонируем шаблон
         const clone = template.content.cloneNode(true);
         const item = clone.querySelector('.chat-item');
         
@@ -155,7 +154,6 @@ export async function loadMessages(chatId) {
         msgs = await res.json();
     } catch (e) { return; }
     
-    // Если чат пустой
     if (!msgs || !msgs.length) {
         messagesAreaEl.innerHTML =
             '<div class="flex-1 flex flex-col items-center justify-center text-text-muted select-none gap-2">' +
@@ -186,6 +184,7 @@ export async function loadMessages(chatId) {
     const fragment = document.createDocumentFragment();
     const tmplOwn = document.getElementById('tmpl-message-own');
     const tmplOther = document.getElementById('tmpl-message-other');
+    
     messagesToRender.forEach(m => {
         const isOwn = m.idUser === user.idUser;
         const template = isOwn ? tmplOwn : tmplOther;
@@ -197,26 +196,46 @@ export async function loadMessages(chatId) {
         msgWrap.dataset.userid = m.idUser;
         msgWrap.dataset.text = m.info;
 
-        if (isOwn) {
-            clone.querySelector('.bubble-text').textContent = m.info;
+        const bubble = clone.querySelector('.bubble-text');
+
+        // РЕНДЕР КНОПКИ ЗВОНКА
+        if (m.info === '[CALL]') {
+            bubble.innerHTML = `
+                <div class="flex items-center gap-2 cursor-pointer hover:opacity-80 py-1">
+                    <i class="ph-fill ph-video-camera text-xl"></i>
+                    <span class="font-medium">Присоединиться к звонку</span>
+                </div>
+            `;
+            bubble.classList.remove('bg-msg-own', 'bg-white', 'text-text-main', 'text-white');
+            bubble.classList.add('bg-primary/20', 'text-primary');
+            
+            bubble.addEventListener('click', () => {
+                window.open(`call.html`, '_blank');
+            });
         } else {
-            clone.querySelector('.text-text-muted').textContent = m.authorName || 'Пользователь';
-            clone.querySelector('.bubble-text').textContent = m.info;
+            if (isOwn) {
+                bubble.textContent = m.info;
+            } else {
+                clone.querySelector('.text-text-muted').textContent = m.authorName || 'Пользователь';
+                bubble.textContent = m.info;
+            }
         }
+        
         fragment.appendChild(clone);
     });
+    
     messagesAreaEl.appendChild(fragment);
     messagesAreaEl.dataset.msgCount = String(msgs.length);
     messagesAreaEl.scrollTop = messagesAreaEl.scrollHeight;
 }
 
+// ========== ОТПРАВКА СООБЩЕНИЯ ==========
 export async function sendMessage() {
     const messageInput = $('#message');
     const text = messageInput.value.trim();
     const { activeChatId, user } = chatState;
     if (!text || !activeChatId) return;
     
-    // В РЕЖИМЕ РЕДАКТИРОВАНИЯ
     if (editingMessageId) {
         const msgEl = document.querySelector(`.message-item[data-id="${editingMessageId}"] .bubble-text`);
         if (msgEl) {
@@ -233,7 +252,6 @@ export async function sendMessage() {
         return;
     }
     
-    // ОБЫЧНАЯ ОТПРАВКА
     try {
         const res = await apiFetch('/api/messages', {
             method: 'POST',
@@ -253,7 +271,6 @@ export async function sendMessage() {
 // ========== ЗАГЛУШКИ ==========
 export const handleAttachFile = () => showToast('Загрузка файлов в разработке', 'info');
 export const handleVoiceMessage = () => showToast('Голосовые сообщения в разработке', 'info');
-export const handleVideoCall = () => showToast('Видеозвонки в разработке', 'info');
 export const handleAttachImage = () => { showToast('Отправка изображений в разработке', 'info'); closeAttachMenu(); };
 export const handleAttachVideo = () => { showToast('Отправка видео в разработке', 'info'); closeAttachMenu(); };
 export const handleAttachDocument = () => { showToast('Отправка файлов в разработке', 'info'); closeAttachMenu(); };
@@ -271,7 +288,6 @@ export function setupSharedChatHandlers() {
     const toggleSidebar = $('#toggleSidebar');
     const attachBtn = $('#attachBtn');
     const voiceBtn = $('#voiceBtn');
-    const videoBtn = $('#videoBtn');
     const attachMenu = $('#attachMenu');
     const attachImageBtn = $('#attachImageBtn');
     const attachVideoBtn = $('#attachVideoBtn');
@@ -303,7 +319,6 @@ export function setupSharedChatHandlers() {
         if (localStorage.getItem('sidebarHidden') === 'true') $('#sidebar').classList.add('sidebar-hidden');
     }
 
-    // --- ЛОГИКА МЕНЮ СКРЕПКИ ---
     if (attachBtn && attachMenu) {
         attachBtn.addEventListener('click', (e) => {
             e.stopPropagation(); 
@@ -322,10 +337,8 @@ export function setupSharedChatHandlers() {
     if (attachVideoBtn) attachVideoBtn.addEventListener('click', handleAttachVideo);
     if (attachFileBtn) attachFileBtn.addEventListener('click', handleAttachDocument);
 
-    // Закрытие меню при клике в любое другое место
     document.addEventListener('click', (e) => {
         if (attachMenu && !attachMenu.classList.contains('hidden')) {
-            // Если кликнули не по меню и не по кнопке открытия
             if (!attachMenu.contains(e.target) && e.target !== attachBtn) {
                 attachMenu.classList.add('hidden');
             }
@@ -333,7 +346,6 @@ export function setupSharedChatHandlers() {
     });
 
     if (voiceBtn) voiceBtn.addEventListener('click', handleVoiceMessage);
-    if (videoBtn) videoBtn.addEventListener('click', handleVideoCall);
 
     const updateOnlineStatus = () => {
         const b = $('#offlineBanner');
@@ -351,9 +363,10 @@ export function setupSharedChatHandlers() {
         });
     });
 }
+
 // ========== КОНТЕКСТНОЕ МЕНЮ СООБЩЕНИЙ ==========
 let activeContextMsg = null;
-let editingMessageId = null; // Храним ID сообщения, которое редактируем
+let editingMessageId = null;
 
 document.addEventListener('contextmenu', (e) => {
     const msgItem = e.target.closest('.message-item');
@@ -376,14 +389,12 @@ document.addEventListener('contextmenu', (e) => {
     const delBtn = $('#ctxDeleteBtn');
     const menu = $('#messageContextMenu');
 
-    // Логика отображения кнопок
     editBtn.classList.toggle('hidden', !isOwn);
     readBtn.classList.toggle('hidden', !isOwn);
     delBtn.classList.toggle('hidden', !(isOwn || isTeacher));
 
     menu.classList.remove('hidden');
     
-    // Позиционирование
     const menuWidth = 224;
     const menuHeight = 120;
     let x = e.clientX;
@@ -402,7 +413,6 @@ document.addEventListener('click', () => {
 document.addEventListener('DOMContentLoaded', () => {
     const input = $('#message');
 
-    // 1. РЕДАКТИРОВАНИЕ (Включает режим как в ТГ)
     $('#ctxEditBtn')?.addEventListener('click', () => {
         if (!activeContextMsg) return;
         
@@ -420,7 +430,6 @@ document.addEventListener('DOMContentLoaded', () => {
         input.style.height = Math.min(input.scrollHeight, 140) + 'px';
     });
 
-    // Отмена редактирования
     $('#cancelEditBtn')?.addEventListener('click', () => {
         editingMessageId = null;
         input.value = '';
@@ -429,7 +438,6 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#editBanner').classList.remove('flex');
     });
 
-    // 2. КТО ПРОЧИТАЛ
     $('#ctxReadBtn')?.addEventListener('click', () => {
         if (!activeContextMsg) return;
         
@@ -440,30 +448,25 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#messageContextMenu').classList.add('hidden');
     });
 
-    // 3. УДАЛЕНИЕ
     $('#ctxDeleteBtn')?.addEventListener('click', () => {
         if (!activeContextMsg) return;
-        // Показываем модалку подтверждения
         const modal = $('#deleteMessageModal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         $('#messageContextMenu').classList.add('hidden');
     });
 
-    // Отмена удаления
     $('#cancelDeleteBtn')?.addEventListener('click', () => {
         const modal = $('#deleteMessageModal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     });
 
-    // Подтверждение удаления (Заглушка)
     $('#confirmDeleteBtn')?.addEventListener('click', () => {
         const modal = $('#deleteMessageModal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
         
-        // Имитация удаления с экрана (удаляем DOM-элемент)
         const msgEl = document.querySelector(`.message-item[data-id="${activeContextMsg.id}"]`);
         if (msgEl) msgEl.remove();
         

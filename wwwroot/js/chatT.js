@@ -10,7 +10,58 @@
 
     let studyGroupsCache = null;
 
-    // ========== ХУК: настройки преподавателя ==========
+    // ========== ИНИЦИАЛИЗАЦИЯ ВИДЕОЗВОНКА ==========
+    const videoBtn = Shared.$('#videoBtn');
+
+    function updateTeacherCallBtn() {
+        if (!videoBtn) return;
+        const chatId = Shared.chatState.activeChatId;
+        
+        videoBtn.style.backgroundColor = '';
+        videoBtn.style.color = '';
+        videoBtn.style.borderColor = '';
+
+        if (!chatId) {
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer text-xl bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b] transition-colors duration-200";
+            return;
+        }
+
+        const isCallActive = localStorage.getItem(`call_active_${chatId}`) === 'true';
+        
+        if (isCallActive) {
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer text-xl transition-colors duration-200 shadow-md";
+            videoBtn.style.backgroundColor = '#22c55e';
+            videoBtn.style.borderColor = '#16a34a';
+            videoBtn.style.color = '#ffffff';
+            videoBtn.title = "Вернуться в активный звонок";
+        } else {
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer text-xl bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b] transition-colors duration-200 hover:bg-white/90";
+            videoBtn.title = "Начать видеозвонок";
+        }
+    }
+
+    if (videoBtn) {
+        videoBtn.addEventListener('click', () => {
+            const chatId = Shared.chatState.activeChatId;
+            if (!chatId) return;
+
+            const isCallActive = localStorage.getItem(`call_active_${chatId}`) === 'true';
+
+            if (!isCallActive) {
+                localStorage.setItem(`call_active_${chatId}`, 'true');
+            }
+            
+            const chat = Shared.chatState.chats.find(c => c.idChat === chatId);
+            if (chat) {
+                localStorage.setItem(`chat_title_${chatId}`, chat.title);
+            }
+            const title = chat ? encodeURIComponent(chat.title) : '';
+            window.open(`call.html?chatId=${chatId}&title=${title}`, `call_tab_${chatId}`);
+            
+            updateTeacherCallBtn();
+        });
+    }
+
     Shared.setOnChatSelected((chat) => {
         Shared.$('#chatFooter').classList.remove('hidden'); 
         Shared.$('#chatFooter').classList.add('flex');
@@ -18,6 +69,11 @@
         Shared.$('#accessLabel').textContent = chat.isOpen
             ? 'Студенты могут отправлять сообщения'
             : 'Студенты не могут отправлять сообщения';
+        updateTeacherCallBtn();
+    });
+
+    window.addEventListener('storage', (e) => {
+        if (e.key && e.key.startsWith('call_active_')) updateTeacherCallBtn();
     });
 
     // ========== УЧЕБНЫЕ ГРУППЫ ==========
@@ -124,7 +180,6 @@
                 ? 'Студенты могут отправлять сообщения'
                 : 'Студенты не могут отправлять сообщения';
         } catch (e) {
-            // Ошибка обработана в apiFetch
         }
     });
 
@@ -147,7 +202,6 @@
     const closeCreateModalFn = () => createModal.classList.remove('visible');
 
     Shared.$('#createGroupBtn').addEventListener('click', openCreateModal);
-    Shared.$('#addGroupBtn').addEventListener('click', () => { toggleMenu(false); openCreateModal(); });
     Shared.$('#closeCreateModal').addEventListener('click', closeCreateModalFn);
     createModal.addEventListener('click', e => { if (e.target === createModal) closeCreateModalFn(); });
 
@@ -257,7 +311,7 @@
         } catch (e) {}
     });
 
-    // ========== INFO MODAL ==========
+    // ========== ИНФО МОДАЛ ==========
     async function openChatInfoModal() {
         const id = Shared.chatState.activeChatId;
         if (!id) return;
@@ -308,7 +362,6 @@
             Shared.clearActiveChat();
         }
 
-        // Поллинг для обновления сообщений
         setInterval(() => {
             if (Shared.chatState.activeChatId) {
                 Shared.loadMessages(Shared.chatState.activeChatId);

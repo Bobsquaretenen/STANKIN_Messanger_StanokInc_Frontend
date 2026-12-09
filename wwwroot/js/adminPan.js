@@ -14,6 +14,57 @@
     let currentGroupName = null;
     let recentActions = [];
 
+    let selectedStudentId = null;
+    let selectedStudentLogin = null;
+    let passwordsToDownload = []; 
+    let selectedTeacherId = null;
+    let selectedTeacherName = null;
+
+    // Генерация случайного пароля (Временно)
+    function generateRandomPassword() {
+        const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let pass = '';
+        for (let i = 0; i < 8; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
+        return pass;
+    }
+
+    // Показать модалку с паролями
+    function showGeneratedPasswordsModal(data) {
+        passwordsToDownload = data;
+        const listEl = $('#generatedPasswordsList');
+        listEl.innerHTML = data.map(item => `<div>${item.login} — <strong>${item.password}</strong></div>`).join('');
+        
+        $('#generatedPasswordsModal').classList.add('visible');
+    }
+
+    window.closeGeneratedPasswordsModal = () => {
+        $('#generatedPasswordsModal').classList.remove('visible');
+        passwordsToDownload = [];
+    };
+
+    // Скачивание файла
+    window.downloadPasswords = (format) => {
+        if (!passwordsToDownload.length) return;
+        let content = '';
+        let mimeType = 'text/plain';
+        let filename = 'passwords.txt';
+
+        if (format === 'csv') {
+            content = 'Логин,Пароль\n' + passwordsToDownload.map(i => `${i.login},${i.password}`).join('\n');
+            mimeType = 'text/csv;charset=utf-8;';
+            filename = 'passwords.csv';
+        } else {
+            content = passwordsToDownload.map(i => `${i.login} - ${i.password}`).join('\n');
+        }
+
+        const blob = new Blob(["\uFEFF" + content], { type: mimeType });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(link.href);
+    };
+
     function showToast(message, type = 'info') {
         let container = document.getElementById('toast-container');
         if (!container) {
@@ -141,39 +192,38 @@
         const filtered = groupsData.filter(g => !q || g.name.toLowerCase().includes(q));
 
         if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-gray-400 text-sm">Групп нет</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-gray-400 text-sm">Групп нет</td></tr>';
         } else {
             filtered.forEach(g => {
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-white/30 hover:bg-white/40 transition-colors cursor-pointer';
 
                 const td1 = document.createElement('td');
-                td1.className = 'p-4';
-                const cb = document.createElement('input');
-                cb.type = 'checkbox';
-                cb.className = 'group-checkbox rounded';
-                td1.appendChild(cb);
+                td1.className = 'p-4 font-medium text-primary';
+                td1.textContent = g.name;
 
                 const td2 = document.createElement('td');
-                td2.className = 'p-4 font-medium text-primary';
-                td2.textContent = g.name;
+                td2.className = 'p-4 text-green-700 text-center';
+                td2.textContent = g.studentsCount + ' ' + plural(g.studentsCount, 'студент', 'студента', 'студентов');
 
                 const td3 = document.createElement('td');
-                td3.className = 'p-4 text-green-700';
-                td3.textContent = g.studentsCount + ' студентов';
-
-                const td4 = document.createElement('td');
-                td4.className = 'p-4 text-gray-600';
-                td4.textContent = '—';
+                td3.className = 'p-4 text-center';
+                
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'text-red-500 hover:text-red-700 text-sm font-medium transition-colors';
+                delBtn.innerHTML = '<i class="ph ph-trash text-lg align-middle mr-1"></i> Удалить';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteGroupFromTable(g.name);
+                });
+                td3.appendChild(delBtn);
 
                 tr.appendChild(td1);
                 tr.appendChild(td2);
                 tr.appendChild(td3);
-                tr.appendChild(td4);
 
-                tr.addEventListener('click', ev => {
-                    if (ev.target.type !== 'checkbox') openGroupEdit(g.name);
-                });
+                tr.addEventListener('click', () => openGroupEdit(g.name));
                 tbody.appendChild(tr);
             });
         }
@@ -185,7 +235,7 @@
         currentGroupName = name;
         $('#edit-group-name').textContent = name;
         $('#edit-group-input').value = name;
-
+        
         let students = [];
         try {
             const res = await fetch('/api/admin/study-groups/' + encodeURIComponent(name) + '/students');
@@ -203,75 +253,44 @@
                 tr.className = 'border-b border-white/30 hover:bg-white/40 transition-colors';
 
                 tr.innerHTML =
-                    '<td class="p-4 font-mono text-gray-800"></td>' +
-                    '<td class="p-4 text-gray-600"></td>' +
-                    '<td class="p-4 text-gray-600"></td>' +
-                    '<td class="p-4 text-right"></td>';
+                    '<td class="p-4 font-medium text-gray-800"></td>' +
+                    '<td class="p-4 text-gray-600 text-center"></td>' +
+                    '<td class="p-4 text-gray-600 text-center"></td>' +
+                    '<td class="p-4 flex items-center justify-center gap-4"></td>';
 
                 const cells = tr.querySelectorAll('td');
 
                 cells[0].textContent = s.fullName || '—';
                 cells[1].textContent = s.login || '—';
 
-                const passWrap = document.createElement('div');
-                passWrap.className = 'flex items-center gap-2';
-
-                const passSpan = document.createElement('span');
-                passSpan.className = 'password-display font-mono';
-                passSpan.dataset.real = s.password || '';
-                passSpan.textContent = '••••••';
-                passWrap.appendChild(passSpan);
-
-                const toggleBtn = document.createElement('button');
-                toggleBtn.type = 'button';
-                toggleBtn.className = 'toggle-password-btn text-primary hover:text-primary-hover transition-colors flex items-center';
-                toggleBtn.title = 'Показать пароль';
-                toggleBtn.dataset.visible = 'false';
-                toggleBtn.innerHTML =
-                    '<svg class="eye-open w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" ' +
-                    'viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" ' +
-                    'd="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 ' +
-                    '4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />' +
-                    '</svg>' +
-                    '<svg class="eye-closed w-4 h-4 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" ' +
-                    'viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" ' +
-                    'd="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 ' +
-                    '9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 ' +
-                    '9.88L6.59 6.59m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 ' +
-                    '0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />' +
-                    '</svg>';
-
-                toggleBtn.addEventListener('click', () => {
-                    const isVisible  = toggleBtn.dataset.visible === 'true';
-                    const openIcon   = toggleBtn.querySelector('.eye-open');
-                    const closedIcon = toggleBtn.querySelector('.eye-closed');
-
-                    if (isVisible) {
-                        passSpan.textContent = '••••••';
-                        toggleBtn.dataset.visible = 'false';
-                        toggleBtn.title = 'Показать пароль';
-                        openIcon.classList.remove('hidden');
-                        closedIcon.classList.add('hidden');
-                    } else {
-                        passSpan.textContent = passSpan.dataset.real || '(пусто)';
-                        toggleBtn.dataset.visible = 'true';
-                        toggleBtn.title = 'Скрыть пароль';
-                        openIcon.classList.add('hidden');
-                        closedIcon.classList.remove('hidden');
-                    }
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.className = 'text-primary hover:text-primary-hover text-xs font-medium border border-primary/30 rounded px-2 py-1';
+                resetBtn.textContent = 'Сбросить';
+                resetBtn.addEventListener('click', () => {
+                    selectedStudentId = s.idUser;
+                    selectedStudentLogin = s.login;
+                    $('#resetStudentName').textContent = s.fullName || s.login;
+                    $('#resetStudentPasswordModal').classList.add('visible');
                 });
+                cells[2].appendChild(resetBtn);
+                
+                // Кнопка редактирования для студента
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'text-primary hover:text-primary-hover text-sm font-medium transition-colors flex items-center gap-1';
+                editBtn.innerHTML = '<i class="ph ph-pencil-simple text-lg"></i> Редактировать';
+                editBtn.addEventListener('click', () => {
+                    openEditUserModal(s.idUser, 'student', s.fullName, s.login, currentGroupName);
+                });
+                cells[3].appendChild(editBtn);
 
-                passWrap.appendChild(toggleBtn);
-                cells[2].appendChild(passWrap);
-
+                // Кнопка удаления
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
-                delBtn.className = 'text-red-500 hover:text-red-700 text-xs font-medium';
-                delBtn.textContent = 'Удалить';
-                delBtn.addEventListener('click', () => removeStudent(s.idUser));
+                delBtn.className = 'text-red-500 hover:text-red-700 text-sm font-medium transition-colors flex items-center gap-1';
+                delBtn.innerHTML = '<i class="ph ph-trash text-lg"></i> Удалить';
+                delBtn.addEventListener('click', () => removeStudent(s.idUser, s.fullName));
                 cells[3].appendChild(delBtn);
 
                 tbody.appendChild(tr);
@@ -284,27 +303,54 @@
         switchTab('edit-group');
     }
 
-    async function removeStudent(idUser) {
+    async function removeStudent(idUser, studentName) {
         if (!confirm('Удалить студента из системы?')) return;
         try {
             const res = await fetch('/api/admin/users/' + idUser, { method: 'DELETE' });
             if (!res.ok) {
-                console.error('Ошибка при удалении:', res.status);
-                alert('Не удалось удалить студента. Ошибка сервера.');
+                showToast('Не удалось удалить студента. Ошибка сервера.', 'error');
                 return;
             }
-            logAction('delete', 'Удалён студент', '');
+            logAction('delete', 'Удалён студент', studentName || '');
             await loadStudyGroups();
             if (currentGroupName) openGroupEdit(currentGroupName);
             loadStats();
+            showToast('Студент успешно удален', 'info');
         } catch (e) {
-            console.error(e);
-            alert('Ошибка соединения');
+            showToast('Ошибка соединения', 'error');
+        }
+    }
+
+    async function deleteGroupFromTable(groupName) {
+        if (!confirm(`Удалить группу «${groupName}» и всех её студентов? Это действие нельзя отменить.`)) return;
+
+        try {
+            const res = await fetch('/api/admin/study-groups/' + encodeURIComponent(groupName) + '/students');
+            const students = await res.json();
+
+            for (const s of students) {
+                await fetch('/api/admin/users/' + s.idUser, { method: 'DELETE' });
+            }
+
+            logAction('delete', 'Удалена группа', groupName);
+            showToast('Группа успешно удалена', 'info');
+            
+            await loadStudyGroups();
+            renderGroupsTable();
+            loadStats();
+        } catch (e) {
+            showToast('Ошибка при удалении группы. Проверьте соединение.', 'error');
         }
     }
 
     window.deleteCurrentGroup = async function() {
         if (!currentGroupName) return;
+        const tbody = $('#students-table-body');
+        const countText = $('#students-count').textContent;
+        if (countText.startsWith('0 ')) {
+            showToast('Нельзя удалить пустую группу (в ней нет студентов)', 'info');
+            return;
+        }
         if (!confirm('Удалить группу «' + currentGroupName + '» и всех её студентов?')) return;
 
         try {
@@ -360,73 +406,43 @@
 
                 tr.innerHTML =
                     '<td class="p-4 font-medium text-gray-800"></td>' +
-                    '<td class="p-4 text-gray-600"></td>' +
-                    '<td class="p-4 text-gray-600"></td>' +
-                    '<td class="p-4 text-right"></td>';
+                    '<td class="p-4 text-gray-600 text-center"></td>' +
+                    '<td class="p-4 text-gray-600 text-center"></td>' +
+                    '<td class="p-4 flex items-center justify-center gap-4"></td>';
 
                 const cells = tr.querySelectorAll('td');
 
                 cells[0].textContent = t.fullName || '—';
                 cells[1].textContent = t.login || '—';
 
-                const passWrap = document.createElement('div');
-                passWrap.className = 'flex items-center gap-2';
-
-                const passSpan = document.createElement('span');
-                passSpan.className = 'password-display font-mono';
-                passSpan.dataset.real = t.password || '';
-                passSpan.textContent = '••••••';
-                passWrap.appendChild(passSpan);
-
-                const toggleBtn = document.createElement('button');
-                toggleBtn.type = 'button';
-                toggleBtn.className = 'toggle-password-btn text-primary hover:text-primary-hover transition-colors flex items-center';
-                toggleBtn.title = 'Показать пароль';
-                toggleBtn.dataset.visible = 'false';
-                toggleBtn.innerHTML =
-                    '<svg class="eye-open w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" ' +
-                    'viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" ' +
-                    'd="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 ' +
-                    '4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />' +
-                    '</svg>' +
-                    '<svg class="eye-closed w-4 h-4 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" ' +
-                    'viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
-                    '<path stroke-linecap="round" stroke-linejoin="round" ' +
-                    'd="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 ' +
-                    '9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 ' +
-                    '9.88L6.59 6.59m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 ' +
-                    '0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />' +
-                    '</svg>';
-
-                toggleBtn.addEventListener('click', () => {
-                    const isVisible  = toggleBtn.dataset.visible === 'true';
-                    const openIcon   = toggleBtn.querySelector('.eye-open');
-                    const closedIcon = toggleBtn.querySelector('.eye-closed');
-
-                    if (isVisible) {
-                        passSpan.textContent = '••••••';
-                        toggleBtn.dataset.visible = 'false';
-                        toggleBtn.title = 'Показать пароль';
-                        openIcon.classList.remove('hidden');
-                        closedIcon.classList.add('hidden');
-                    } else {
-                        passSpan.textContent = passSpan.dataset.real || '(пусто)';
-                        toggleBtn.dataset.visible = 'true';
-                        toggleBtn.title = 'Скрыть пароль';
-                        openIcon.classList.add('hidden');
-                        closedIcon.classList.remove('hidden');
-                    }
+                const changeBtn = document.createElement('button');
+                changeBtn.type = 'button';
+                changeBtn.className = 'text-primary hover:text-primary-hover text-xs font-medium border border-primary/30 rounded px-2 py-1';
+                changeBtn.textContent = 'Изменить';
+                changeBtn.addEventListener('click', () => {
+                    selectedTeacherId = t.idUser;
+                    selectedTeacherName = t.fullName;
+                    $('#changePassTeacherName').textContent = t.fullName;
+                    $('#newTeacherPassword').value = '';
+                    $('#changeTeacherPasswordModal').classList.add('visible');
                 });
+                cells[2].appendChild(changeBtn);
 
-                passWrap.appendChild(toggleBtn);
-                cells[2].appendChild(passWrap);
+                // Кнопка редактирования для препода
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'text-primary hover:text-primary-hover text-sm font-medium transition-colors flex items-center gap-1';
+                editBtn.innerHTML = '<i class="ph ph-pencil-simple text-lg"></i> Редактировать';
+                editBtn.addEventListener('click', () => {
+                    openEditUserModal(t.idUser, 'teacher', t.fullName, t.login, null);
+                });
+                cells[3].appendChild(editBtn);
 
+                // Кнопка удаления
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
-                delBtn.className = 'text-red-500 hover:text-red-700 text-xs font-medium';
-                delBtn.textContent = 'Удалить';
+                delBtn.className = 'text-red-500 hover:text-red-700 text-sm font-medium transition-colors flex items-center gap-1';
+                delBtn.innerHTML = '<i class="ph ph-trash text-lg"></i> Удалить';
                 delBtn.addEventListener('click', () => removeTeacher(t.idUser, t.fullName));
                 cells[3].appendChild(delBtn);
 
@@ -547,11 +563,11 @@
     });
 
         // ---------- Импорт группы ----------
-    let parsedExcelData = []; // Временное хранилище распарсенных данных
+    let parsedExcelData = [];
 
     window.closeImportGroupModal = () => {
         $('#importGroupModal').classList.remove('visible');
-        $('#excelFileInput').value = ''; // Очищаем инпут
+        $('#excelFileInput').value = '';
         $('#importPreview').classList.add('hidden');
         $('#importPreview').innerHTML = '';
         $('#importError').classList.add('hidden');
@@ -563,7 +579,6 @@
         $('#importGroupBtn').addEventListener('click', () => $('#importGroupModal').classList.add('visible'));
     }
 
-        // Обработка выбора файла
     $('#excelFileInput').addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -578,6 +593,10 @@
         parsedExcelData = [];
 
         try {
+            const usersRes = await fetch('/api/admin/users');
+            const allUsers = await usersRes.json();
+            const existingLogins = new Set(allUsers.map(u => u.login.toLowerCase()));
+
             const data = await file.arrayBuffer();
             const workbook = XLSX.read(data);
             const firstSheetName = workbook.SheetNames[0];
@@ -587,66 +606,104 @@
             if (!json.length) throw new Error('Файл пуст');
 
             const validUsers = [];
-            const seenLogins = new Set(); // Для проверки дубликатов
-            let errorsCount = 0;
+            const seenLogins = new Set();
+            const errorMessages = [];
 
-            json.forEach((row) => {
+            json.forEach((row, index) => {
                 const fullName = row['ФИО'] || row['ФИО '] || row['fullName'];
-                const login = row['Логин'] || row['login'];
-                const password = row['Пароль'] || row['password'] || '12345';
+                const login = String(row['Номер студенческого'] || row['Студенческий'] || row['login'] || '').trim();
                 const studyGroup = row['Группа'] || row['studyGroup'] || null;
 
-                // 1. Проверяем наличие обязательных полей
-                if (!fullName || !login) {
-                    errorsCount++;
+                const cleanFullName = String(fullName || '').trim();
+
+                if (!cleanFullName || !login) {
+                    errorMessages.push(`Строка ${index + 2}: Не указано ФИО или Номер студенческого`);
                     return; 
                 }
 
-                const cleanLogin = String(login).trim();
-
-                // 2. Проверяем на дубликаты логинов ВНУТРИ файла
-                if (seenLogins.has(cleanLogin)) {
-                    errorsCount++;
-                    return; // Пропускаем, если логин уже встречался
+                if (!/^[А-Яа-яЁёA-Za-z\s\-]+$/.test(cleanFullName)) {
+                    errorMessages.push(`Строка ${index + 2}: ФИО "${cleanFullName}" содержит цифры или недопустимые символы`);
+                    return;
                 }
 
-                seenLogins.add(cleanLogin);
+                if (login.length > 6) {
+                    errorMessages.push(`Строка ${index + 2}: Номер студенческого "${login}" длиннее 6 символов`);
+                    return;
+                }
 
-                // 3. Очищаем группу от пробелов
+                if (seenLogins.has(login)) {
+                    errorMessages.push(`Строка ${index + 2}: Дубликат студенческого "${login}" внутри файла`);
+                    return; 
+                }
+
+                if (existingLogins.has(login.toLowerCase())) {
+                    errorMessages.push(`Строка ${index + 2}: Номер "${login}" уже занят в системе`);
+                    return;
+                }
+
+                seenLogins.add(login);
+
                 let cleanGroup = null;
                 if (studyGroup) {
                     cleanGroup = String(studyGroup).trim().toUpperCase(); 
-                    if (cleanGroup === '') cleanGroup = null;
+                    if (cleanGroup === '') {
+                        cleanGroup = null;
+                    } 
+                    else if (cleanGroup.length > 9) {
+                        errorMessages.push(`Строка ${index + 2}: Группа "${cleanGroup}" длиннее 9 символов`);
+                        return; 
+                    }
+                    else if (!/^[А-Я]{3}-[0-9]{2}-[0-9]{2}$/.test(cleanGroup)) {
+                        errorMessages.push(`Строка ${index + 2}: Группа "${cleanGroup}" не соответствует формату (напр. ИДБ-24-19)`);
+                        return;
+                    }
                 }
 
                 validUsers.push({
-                    fullName: String(fullName).trim(),
-                    login: cleanLogin,
-                    password: String(password).trim(),
+                    fullName: cleanFullName,
+                    login: login,
+                    password: generateRandomPassword(),
                     studyGroup: cleanGroup,
                     role: 'student'
                 });
             });
 
-            if (validUsers.length === 0) {
-                throw new Error('Не найдено валидных строк. Возможно, все логины дублируются или пусты.');
+            if (validUsers.length === 0 && errorMessages.length === 0) {
+                throw new Error('Не найдено валидных строк.');
             }
 
             parsedExcelData = validUsers;
 
-            // Показываем превью
-            previewEl.innerHTML = `
-                <div class="font-bold mb-1 text-green-700">Готово к импорту: ${validUsers.length} студентов.</div>
-                ${errorsCount ? `<div class="text-red-500 mb-1">Пропущено строк (дубликаты логинов или пустые ФИО): ${errorsCount}</div>` : ''}
-                <div class="text-gray-500 mt-2">Пример данных:</div>
-                <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                    ${validUsers.slice(0, 5).map(u => `<li>${escapeHtml(u.fullName)} (${escapeHtml(u.login)}) — ${escapeHtml(u.studyGroup || 'Без группы')}</li>`).join('')}
-                </ul>
+            let previewHTML = `
+                <div class="font-bold mb-1 text-green-700">Готово к импорту: ${validUsers.length} ${plural(validUsers.length, 'студент', 'студента', 'студентов')}.</div>
             `;
+            
+            if (errorMessages.length > 0) {
+                previewHTML += `<div class="text-red-500 mb-2 font-bold">Найдены ошибки (${errorMessages.length}):</div>`;
+                previewHTML += `<ul class="list-disc pl-4 mt-1 space-y-1 text-red-600 mb-3">`;
+                errorMessages.slice(0, 10).forEach(msg => {
+                    previewHTML += `<li>${escapeHtml(msg)}</li>`;
+                });
+                if (errorMessages.length > 10) {
+                    previewHTML += `<li>...и еще ${errorMessages.length - 10} ошибок</li>`;
+                }
+                previewHTML += `</ul>`;
+            }
+
+            if (validUsers.length > 0) {
+                previewHTML += `<div class="text-gray-500 mt-2 border-t border-gray-200 pt-2">Валидные данные:</div>`;
+                previewHTML += `<ul class="list-disc pl-4 mt-1 space-y-0.5">`;
+                previewHTML += validUsers.slice(0, 5).map(u => `<li>${escapeHtml(u.fullName)} (${escapeHtml(u.login)}) — ${escapeHtml(u.studyGroup || 'Без группы')}</li>`).join('');
+                previewHTML += `</ul>`;
+            }
+
+            previewEl.innerHTML = previewHTML;
             previewEl.classList.remove('hidden');
             
-            submitBtn.disabled = false;
-            submitBtn.textContent = `Создать ${validUsers.length} студентов`;
+            if (validUsers.length > 0) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = `Создать ${validUsers.length} студентов`;
+            }
 
         } catch (err) {
             errorEl.textContent = err.message || 'Ошибка при чтении файла.';
@@ -654,6 +711,7 @@
         }
     });
 
+    
     $('#submitImportBtn').addEventListener('click', async function() {
         if (!parsedExcelData.length) return;
 
@@ -662,14 +720,11 @@
         btn.disabled = true;
         btn.textContent = 'Загрузка...';
         
-        const errorEl = $('#importError');
-        errorEl.classList.add('hidden');
-
         let successCount = 0;
         let failCount = 0;
-        let lastErrorMsg = '';
+        let newPasswords = [];
+        const serverErrors = [];
 
-        // Отправляем по одному (чтобы сервер не захлебнулся от параллельных запросов)
         for (const userData of parsedExcelData) {
             try {
                 const res = await fetch('/api/admin/users', {
@@ -680,24 +735,25 @@
                 
                 if (res.ok) {
                     successCount++;
+                    newPasswords.push({ login: userData.login, password: userData.password });
                 } else {
                     failCount++;
-                    // Пытаемся прочитать ошибку от C# бэкенда
-                    try {
-                        const errJson = await res.json();
-                        if (errJson && errJson.error) lastErrorMsg = errJson.error;
-                    } catch (e) {}
+                    serverErrors.push(`Логин "${userData.login}": Ошибка сервера`);
                 }
             } catch (e) {
                 failCount++;
+                serverErrors.push(`Логин "${userData.login}": Ошибка соединения`);
             }
         }
 
         closeImportGroupModal();
-        showToast(`Успешно создано: ${successCount}. Ошибок: ${failCount}.`, successCount > 0 ? 'info' : 'error');
         
-        if (failCount > 0 && lastErrorMsg) {
-            setTimeout(() => showToast(`Причина: ${lastErrorMsg}`, 'error'), 3500);
+        if (successCount > 0) {
+            logAction('add', 'Импорт студентов', `Добавлено: ${successCount} чел.`);
+        }
+        
+        if (newPasswords.length > 0) {
+            showGeneratedPasswordsModal(newPasswords);
         }
 
         await loadStudyGroups();
@@ -729,5 +785,168 @@
         await Promise.all([loadStats(), loadStudyGroups(), loadTeachers()]);
         switchTab('dashboard');
     })();
+
+
+    window.closeChangeTeacherPasswordModal = () => $('#changeTeacherPasswordModal').classList.remove('visible');
+
+    window.submitTeacherPasswordChange = async () => {
+        const newPass = $('#newTeacherPassword').value.trim();
+        if (newPass.length < 4) {
+            showToast('Пароль должен быть не менее 4 символов', 'error');
+            return;
+        }
+        
+        try {
+            const res = await fetch(`/api/admin/users/${selectedTeacherId}/password`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ NewPassword: newPass })
+            });
+
+            if (!res.ok) {
+                showToast('Не удалось изменить пароль', 'error');
+                return;
+            }
+
+            closeChangeTeacherPasswordModal();
+            showToast('Пароль успешно изменен', 'info');
+            logAction('edit', 'Изменен пароль', `Преподаватель: ${selectedTeacherName}`);
+        } catch (e) {
+            showToast('Ошибка соединения с сервером', 'error');
+        }
+    };
+
+
+    window.closeResetStudentPasswordModal = () => {
+        $('#resetStudentPasswordModal').classList.remove('visible');
+        selectedStudentId = null;
+        selectedStudentLogin = null;
+    };
+
+    window.confirmResetStudentPassword = async () => {
+        if (!selectedStudentId) return;
+
+        const newPass = generateRandomPassword();
+
+        try {
+            const res = await fetch(`/api/admin/users/${selectedStudentId}/password`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ NewPassword: newPass })
+            });
+
+            if (!res.ok) {
+                showToast('Не удалось сбросить пароль на сервере', 'error');
+                return;
+            }
+
+            closeResetStudentPasswordModal();
+            showGeneratedPasswordsModal([{ login: selectedStudentLogin, password: newPass }]);
+            logAction('edit', 'Сброшен пароль', `Студент: ${selectedStudentLogin}`);
+
+        } catch (e) {
+            showToast('Ошибка соединения с сервером', 'error');
+        }
+    };
+
+    // ---------- РЕДАКТИРОВАНИЕ ПОЛЬЗОВАТЕЛЯ ----------
+     window.openEditUserModal = (id, role, fullName, login, studyGroup) => {
+        $('#editUserId').value = id;
+        $('#editUserRole').value = role;
+        $('#editFullName').value = fullName || '';
+        $('#editLogin').value = login || '';
+        $('#editUserError').classList.add('hidden');
+
+        if (role === 'student') {
+            $('#editStudentGroupBlock').classList.remove('hidden');
+            $('#editStudyGroup').value = studyGroup || '';
+        } else {
+            $('#editStudentGroupBlock').classList.add('hidden');
+        }
+
+        $('#editUserModal').classList.add('visible');
+    };
+
+    window.closeEditUserModal = () => {
+        $('#editUserModal').classList.remove('visible');
+    };
+
+    window.submitEditUser = async () => {
+        const id = $('#editUserId').value;
+        const role = $('#editUserRole').value;
+        const fullName = $('#editFullName').value.trim();
+        const login = $('#editLogin').value.trim();
+        const errorEl = $('#editUserError');
+        
+        errorEl.classList.add('hidden');
+
+        // Валидация
+        if (!fullName) {
+            errorEl.textContent = 'Укажите ФИО.';
+            errorEl.classList.remove('hidden');
+            return;
+        }
+        if (!/^[А-Яа-яЁёA-Za-z\s\-]+$/.test(fullName)) {
+            errorEl.textContent = 'ФИО может содержать только буквы, пробелы и дефисы.';
+            errorEl.classList.remove('hidden');
+            return;
+        }
+        if (!login) {
+            errorEl.textContent = 'Укажите логин.';
+            errorEl.classList.remove('hidden');
+            return;
+        }
+
+        const payload = { FullName: fullName, Login: login, StudyGroup: null, Password: null };
+
+        if (role === 'student') {
+            let group = $('#editStudyGroup').value.trim().toUpperCase();
+            
+            if (!group) {
+                errorEl.textContent = 'Поле "Группа" обязательно для заполнения. Студент не может быть без группы.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            if (!/^[А-Я]{3}-[0-9]{2}-[0-9]{2}$/.test(group)) {
+                errorEl.textContent = 'Группа должна быть в формате (напр. ИДБ-24-19).';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+            payload.StudyGroup = group;
+        }
+
+        try {
+            const res = await fetch(`/api/admin/users/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                const errJson = await res.json();
+                errorEl.textContent = errJson.error || 'Ошибка при сохранении.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+
+            closeEditUserModal();
+            showToast('Данные успешно обновлены', 'info');
+            logAction('edit', 'Изменен пользователь', fullName);
+
+            if (role === 'student') {
+                await loadStudyGroups();
+                if (currentGroupName) openGroupEdit(currentGroupName);
+            } else {
+                await loadTeachers();
+                renderTeachersTable();
+            }
+            loadStats();
+
+        } catch (e) {
+            errorEl.textContent = 'Ошибка соединения с сервером.';
+            errorEl.classList.remove('hidden');
+        }
+    };
 
 })();

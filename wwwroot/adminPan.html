@@ -99,7 +99,6 @@
 
     <main class="flex-1 p-8 overflow-y-auto relative">
 
-        <!-- Дашборд -->
         <div id="tab-dashboard" class="tab-content block">
             <h2 class="text-2xl font-semibold mb-6">Панель управления</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -118,7 +117,6 @@
             </div>
         </div>
 
-        <!-- Учебные группы -->
         <div id="tab-groups" class="tab-content hidden">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-2xl font-semibold">Учебные группы</h2>
@@ -141,12 +139,9 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                     <tr class="bg-white/40 text-xs text-gray-500 uppercase tracking-wider border-b border-white/50">
-                        <th class="p-4 font-medium w-12">
-                            <input type="checkbox" id="select-all-checkbox" class="rounded border-gray-300 text-primary focus:ring-primary">
-                        </th>
                         <th class="p-4 font-medium">НАЗВАНИЕ</th>
-                        <th class="p-4 font-medium">СТУДЕНТОВ</th>
-                        <th class="p-4 font-medium">СОЗДАНА</th>
+                        <th class="p-4 font-medium text-center">КОЛ-ВО СТУДЕНТОВ</th>
+                        <th class="p-4 font-medium text-center w-32">ДЕЙСТВИЕ</th>
                     </tr>
                     </thead>
                     <tbody class="text-sm" id="groups-table-body"></tbody>
@@ -155,7 +150,6 @@
             </div>
         </div>
 
-        <!-- Редактирование группы -->
         <div id="tab-edit-group" class="tab-content hidden">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-2xl font-semibold">Группа: <span id="edit-group-name" class="text-primary">—</span></h2>
@@ -180,9 +174,9 @@
                         <thead>
                         <tr class="bg-white/40 text-xs text-gray-500 uppercase tracking-wider border-b border-white/50">
                             <th class="p-4 font-medium">ФИО</th>
-                            <th class="p-4 font-medium">ЛОГИН</th>
-                            <th class="p-4 font-medium">ПАРОЛЬ</th>
-                            <th class="p-4 font-medium text-right">ДЕЙСТВИЕ</th>
+                            <th class="p-4 font-medium text-center">ЛОГИН (Студенчиский)</th>
+                            <th class="p-4 font-medium text-center">ПАРОЛЬ</th>
+                            <th class="p-4 font-medium text-center w-48">ДЕЙСТВИЯ</th>
                         </tr>
                         </thead>
                         <tbody class="text-sm" id="students-table-body"></tbody>
@@ -198,7 +192,6 @@
             </div>
         </div>
 
-        <!-- Преподаватели -->
         <div id="tab-users" class="tab-content hidden">
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-2xl font-semibold">Преподаватели</h2>
@@ -221,9 +214,9 @@
                     <thead>
                     <tr class="bg-white/40 text-xs text-gray-500 uppercase tracking-wider border-b border-white/50">
                         <th class="p-4 font-medium">ФИО</th>
-                        <th class="p-4 font-medium">ЛОГИН</th>
-                        <th class="p-4 font-medium">ПАРОЛЬ</th>
-                        <th class="p-4 font-medium text-right">ДЕЙСТВИЕ</th>
+                        <th class="p-4 font-medium text-center">ЛОГИН</th>
+                        <th class="p-4 font-medium text-center">ПАРОЛЬ</th>
+                        <th class="p-4 font-medium text-center w-48">ДЕЙСТВИЯ</th>
                     </tr>
                     </thead>
                     <tbody class="text-sm" id="teachers-table-body"></tbody>
@@ -234,14 +227,13 @@
     </main>
 </div>
 
-<!-- Модалка: импорт группы -->
 <div id="importGroupModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
     <div class="bg-white rounded-[18px] shadow-2xl max-w-lg w-full mx-4 p-6 relative">
         <button onclick="closeImportGroupModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-500 hover:bg-gray-100">✕</button>
         <h2 class="text-lg font-semibold mb-2">Импорт студентов из Excel</h2>
         <p class="text-sm text-gray-500 mb-4">
-            Файл должен содержать колонки: <strong>ФИО</strong>, <strong>Логин</strong>, <strong>Пароль</strong>, <strong>Группа</strong>.
-            Первая строка — заголовки. <br> (Если пароля нет, будет установлен "12345").
+            Файл должен содержать колонки: <strong>ФИО</strong>, <strong>Номер студенческого</strong>, <strong>Группа</strong>.<br>
+            Первая строка — заголовки. <br> (Пароли будут сгенерированы автоматически).
         </p>
 
         <div class="mb-4">
@@ -288,6 +280,92 @@
         </button>
     </div>
 </div>
+
+<div id="generatedPasswordsModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
+    <div class="bg-white rounded-[18px] shadow-2xl max-w-lg w-full mx-4 p-6 relative">
+        <h2 class="text-lg font-semibold mb-2">Сгенерированные пароли</h2>
+        <p class="text-sm text-gray-500 mb-4">Сохраните эти данные. Пароли больше не будут показаны.</p>
+        
+        <div id="generatedPasswordsList" class="max-h-60 overflow-y-auto border border-gray-200 rounded-xl p-4 bg-gray-50 mb-4 text-sm font-mono space-y-1">
+            <!-- Сюда JS вставит список -->
+        </div>
+        
+        <div class="flex gap-3">
+            <button onclick="downloadPasswords('txt')" class="flex-1 py-3 rounded-xl text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">
+                Скачать TXT
+            </button>
+            <button onclick="downloadPasswords('csv')" class="flex-1 py-3 rounded-xl text-sm font-medium text-white bg-green-600 hover:bg-green-700 transition-colors">
+                Скачать Excel
+            </button>
+            <button onclick="closeGeneratedPasswordsModal()" class="flex-1 py-3 rounded-xl text-sm font-medium text-white bg-primary hover:bg-primary-hover transition-colors">
+                Закрыть
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="changeTeacherPasswordModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
+    <div class="bg-white rounded-[18px] shadow-2xl max-w-md w-full mx-4 p-6 relative">
+        <button onclick="closeChangeTeacherPasswordModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-500 hover:bg-gray-100">✕</button>
+        <h2 class="text-lg font-semibold mb-4">Изменить пароль</h2>
+        <p class="text-sm text-gray-500 mb-4">Преподаватель: <strong id="changePassTeacherName" class="text-text-main"></strong></p>
+        
+        <label class="block text-sm font-medium text-gray-700 mb-2">Новый пароль</label>
+        <input id="newTeacherPassword" type="text" placeholder="Введите новый пароль"
+               class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm outline-none focus:ring-2 focus:ring-primary/50 mb-4">
+        
+        <button onclick="submitTeacherPasswordChange()" class="w-full py-3 rounded-xl text-sm font-medium text-white bg-primary hover:bg-primary-hover transition-colors shadow-sm">
+            Сохранить пароль
+        </button>
+    </div>
+</div>
+
+<div id="resetStudentPasswordModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
+    <div class="bg-white rounded-[18px] shadow-2xl max-w-sm w-full mx-4 p-6 relative text-center">
+        <h2 class="text-lg font-semibold text-text-main mb-2 mt-2">Сбросить пароль?</h2>
+        <p class="text-sm text-gray-500 mb-6">
+            Студент: <strong id="resetStudentName" class="text-text-main"></strong><br>
+            Старый пароль перестанет работать. Сгенерировать новый?
+        </p>
+        <div class="flex gap-3">
+            <button onclick="closeResetStudentPasswordModal()" class="flex-1 py-3 rounded-xl text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors">
+                Отмена
+            </button>
+            <button onclick="confirmResetStudentPassword()" class="flex-1 py-3 rounded-xl text-sm font-medium text-white bg-red-500 hover:bg-red-600 transition-colors shadow-sm">
+                Сбросить
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка: Редактирование пользователя -->
+<div id="editUserModal" class="modal-overlay fixed inset-0 z-50 items-center justify-center">
+    <div class="bg-white rounded-[18px] shadow-2xl max-w-md w-full mx-4 p-6 relative">
+        <button onclick="closeEditUserModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-500 hover:bg-gray-100">✕</button>
+        <h2 class="text-lg font-semibold mb-4">Редактировать</h2>
+        
+        <input type="hidden" id="editUserId">
+        <input type="hidden" id="editUserRole">
+
+        <label class="block text-sm font-medium text-gray-700 mb-2">ФИО</label>
+        <input id="editFullName" type="text" class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm outline-none focus:ring-2 focus:ring-primary/50 mb-3">
+
+        <label class="block text-sm font-medium text-gray-700 mb-2">Логин (Студенческий)</label>
+        <input id="editLogin" type="text" class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm outline-none focus:ring-2 focus:ring-primary/50 mb-3">
+
+        <div id="editStudentGroupBlock">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Группа</label>
+            <input id="editStudyGroup" type="text" placeholder="Например: ИДБ-24-19" class="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm outline-none focus:ring-2 focus:ring-primary/50 mb-3">
+        </div>
+
+        <div id="editUserError" class="hidden mb-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"></div>
+
+        <button onclick="submitEditUser()" class="w-full py-3 rounded-xl text-sm font-medium text-white bg-primary hover:bg-primary-hover transition-colors shadow-sm mt-2">
+            Сохранить
+        </button>
+    </div>
+</div>
+
 <script src="lib/xlsx.full.min.js"></script>
 <script type="module" src="js/adminPan.js"></script>
 

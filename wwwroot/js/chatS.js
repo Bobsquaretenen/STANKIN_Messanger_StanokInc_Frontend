@@ -8,7 +8,60 @@
     if (user.role === 'teacher')  { location.href = 'chatT.html';    return; }
     if (user.role === 'admin')    { location.href = 'adminPan.html'; return; }
 
-    // Устанавливаем хук для студента
+    // ========== ЛОГИКА КНОПКИ ЗВОНКА ДЛЯ СТУДЕНТА ==========
+    const videoBtn = Shared.$('#videoBtn');
+    
+    function updateCallButtonState() {
+        if (!videoBtn) return;
+        const chatId = Shared.chatState.activeChatId;
+        
+        videoBtn.style.backgroundColor = '';
+        videoBtn.style.color = '';
+        videoBtn.style.borderColor = '';
+
+        if (!chatId) {
+            videoBtn.disabled = true;
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center text-xl bg-gray-200 text-gray-400 cursor-not-allowed pointer-events-none";
+            return;
+        }
+
+        const isCallActive = localStorage.getItem(`call_active_${chatId}`) === 'true';
+        
+        if (isCallActive) {
+            videoBtn.disabled = false;
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer text-xl transition-colors duration-200 shadow-md";
+            videoBtn.style.backgroundColor = '#22c55e';
+            videoBtn.style.borderColor = '#16a34a';
+            videoBtn.style.color = '#ffffff';
+            videoBtn.innerHTML = '<i class="ph ph-video-camera"></i>';
+            videoBtn.title = "Присоединиться к звонку";
+        } else {
+            videoBtn.disabled = true;
+            videoBtn.className = "w-[34px] h-[34px] rounded-full flex items-center justify-center text-xl bg-gray-200 text-gray-400 cursor-not-allowed pointer-events-none";
+            videoBtn.innerHTML = '<i class="ph ph-video-camera"></i>';
+            videoBtn.title = "Преподаватель еще не начал звонок";
+        }
+    }
+
+    window.addEventListener('storage', (e) => {
+        if (e.key && e.key.startsWith('call_active_')) updateCallButtonState();
+    });
+    setInterval(updateCallButtonState, 2000);
+
+    if (videoBtn) {
+        videoBtn.addEventListener('click', () => {
+            const chatId = Shared.chatState.activeChatId;
+            if (chatId && localStorage.getItem(`call_active_${chatId}`) === 'true') {
+                const chat = Shared.chatState.chats.find(c => c.idChat === chatId);
+                if (chat) {
+                    localStorage.setItem(`chat_title_${chatId}`, chat.title);
+                }
+                const title = chat ? encodeURIComponent(chat.title) : '';
+                window.open(`call.html?chatId=${chatId}&title=${title}`, `call_tab_${chatId}`);
+            }
+        });
+    }
+
     Shared.setOnChatSelected((chat) => {
         const footer = Shared.$('#chatFooter');
         const locked = Shared.$('#chatFooterLocked');
@@ -19,9 +72,10 @@
             footer.classList.add('hidden');    footer.classList.remove('flex');
             locked.classList.remove('hidden'); locked.classList.add('flex');
         }
+        updateCallButtonState();
     });
 
-    // Info modal
+    // ========== МОДАЛЬНОЕ ОКНО ИНФОРМАЦИИ ==========
     function openInfoModal() {
         const c = Shared.chatState.chats.find(x => x.idChat === Shared.chatState.activeChatId);
         if (!c) return;
@@ -40,7 +94,7 @@
         if (e.target === Shared.$('#infoModal')) Shared.$('#infoModal').classList.remove('visible');
     });
 
-    // Старт
+    // ========== СТАРТ ==========
     (async function() {
         await Shared.initSharedChat(user);
         

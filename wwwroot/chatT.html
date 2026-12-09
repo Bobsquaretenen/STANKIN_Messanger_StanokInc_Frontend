@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Messenger UI - Преподаватель</title>
+    <title>Чаты преподавателя</title>
     <link rel="stylesheet" href="lib/phosphor/regular/style.css">
     <link rel="stylesheet" href="lib/phosphor/fill/style.css">
     <link rel="stylesheet" href="css/tailwind.css">
@@ -25,8 +25,6 @@
         }
         .sidebar-hidden { width: 0 !important; min-width: 0 !important; overflow: hidden; border-right: none !important; opacity: 0; }
         .sidebar-transition { transition: width 0.3s ease, opacity 0.3s ease, min-width 0.3s ease; }
-        .toggle-sidebar-btn { transition: transform 0.2s ease; }
-        .toggle-sidebar-btn:hover { transform: scale(1.1); }
 
         .offline-banner { background: #ef4444; color: white; text-align: center; padding: 6px 12px; font-size: 13px; font-weight: 500; display: none; }
         .offline-banner.visible { display: block; }
@@ -89,9 +87,9 @@
                 <div class="flex gap-[10px] items-center">
                     <button id="createGroupBtn" class="icon-btn w-[34px] h-[34px] rounded-full flex items-center justify-center
                                        cursor-pointer text-xl no-underline
-                                       bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
-                                       transition-[background,border-color,color] duration-200
-                                       hover:bg-white/90 hover:border-[#1e293b] hover:text-[#0f172a]"
+                                       bg-white/60 text-[#1e293b]
+                                       transition-colors duration-200
+                                       hover:bg-white/90 hover:text-[#0f172a]"
                             title="Создать новый чат">
                         <i class="ph ph-plus"></i>
                     </button>
@@ -121,12 +119,11 @@
                     <button id="toggleSidebar" title="Скрыть/показать панель чатов"
                             class="toggle-sidebar-btn w-[34px] h-[34px] rounded-full flex items-center justify-center
                                        cursor-pointer text-xl mr-[15px] shrink-0
-                                       bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
-                                       transition-[background,border-color,color] duration-200
-                                       hover:bg-white/90 hover:border-[#1e293b] hover:text-[#0f172a]">
+                                       bg-white/60 text-[#1e293b]
+                                       transition-colors duration-200
+                                       hover:bg-white/90 hover:text-[#0f172a]">
                         <i id="toggleIcon" class="ph ph-sidebar-simple"></i>
                     </button>
-                    
                     <div id="chatInfoTrigger" class="flex items-center min-w-0 cursor-pointer hover:opacity-80 transition-opacity">
                         <div class="w-11 h-11 rounded-full flex items-center justify-center
                                         bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
@@ -145,7 +142,7 @@
                         <button id="videoBtn" title="Видеозвонок"
                                 class="w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer
                                            text-xl bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
-                                           transition-[background,border-color,color] duration-200
+                                           transition-all duration-200 hover:scale-110
                                            hover:bg-white/90 hover:border-[#1e293b] hover:text-[#0f172a]">
                             <i class="ph ph-video-camera"></i>
                         </button>
@@ -153,9 +150,9 @@
                         <div class="relative" id="settingsWrap">
                             <button id="settingsBtn" title="Настройки группы"
                                     class="w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer
-                                               text-xl bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
-                                               transition-[background,border-color,color] duration-200
-                                               hover:bg-white/90 hover:border-[#1e293b] hover:text-[#0f172a]">
+                                               text-xl bg-white/60 text-[#1e293b]
+                                               transition-colors duration-200
+                                               hover:bg-white/90 hover:text-[#0f172a]">
                                 <i class="ph ph-dots-three-vertical"></i>
                             </button>
 
@@ -191,11 +188,6 @@
                                     <i class="ph ph-student"></i>
                                     <span>Добавить студентов из учебных групп</span>
                                 </button>
-
-                                <button id="addGroupBtn" class="menu-item" type="button">
-                                    <i class="ph ph-plus-circle"></i>
-                                    <span>Создать новый чат</span>
-                                </button>
                                 <button id="menuInfoBtn" class="menu-item" type="button">
                                     <i class="ph ph-info"></i>
                                     <span>Информация о чате</span>
@@ -206,10 +198,10 @@
                     
                     <a href="index.html" title="Выйти из аккаунта"
                        class="w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer
-                                  text-xl no-underline
-                                  bg-white/60 border border-[rgba(30,41,59,0.15)] text-[#1e293b]
-                                  transition-[background,border-color,color] duration-200
-                                  hover:bg-white/90 hover:border-[#ef4444] hover:text-[#ef4444]
+                                  text-xl no-underline shrink-0
+                                  bg-white/60 text-[#1e293b]
+                                  transition-colors duration-200
+                                  hover:bg-white/90 hover:text-[#ef4444]
                                   [&:hover_i]:!text-[#ef4444]">
                         <i class="ph ph-sign-out"></i>
                     </a>
@@ -254,7 +246,6 @@
                                        transition-transform duration-200 hover:scale-110">
                         <i class="ph-fill ph-paper-plane-right"></i>
                     </button>
-                    <!-- ДОБАВЛЕН ID voiceBtn -->
                     <button id="voiceBtn" class="w-[34px] h-[34px] rounded-full flex items-center justify-center cursor-pointer
                                        text-2xl bg-transparent text-text-muted
                                        transition-[background,color] duration-200
@@ -274,7 +265,6 @@
         </main>
     </div>
 
-    <!-- Info modal -->
     <div id="infoModal" class="modal-overlay absolute inset-0 z-50 items-center justify-center">
         <div class="bg-white rounded-lg-base shadow-app max-w-md w-full mx-4 p-6 relative">
             <button id="closeModal" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center
@@ -299,7 +289,6 @@
         </div>
     </div>
 
-    <!-- Create chat modal -->
     <div id="createModal" class="modal-overlay absolute inset-0 z-50 items-center justify-center">
         <div class="bg-white rounded-lg-base shadow-app max-w-lg w-full mx-4 p-6 relative max-h-[90vh] overflow-y-auto">
             <button id="closeCreateModal" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center
@@ -490,7 +479,48 @@
         </div>
     </div>
 </template>
-<script type="module" src="js/chatT.js"></script>
 
+<div id="videoCallOverlay" class="fixed inset-0 z-[9999] bg-gray-900 hidden flex-col text-white font-sans">
+    <div class="h-16 px-6 bg-gray-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <i class="ph ph-video-camera text-2xl text-green-400"></i>
+            <span id="callStatusText" class="font-medium">Ожидание подключения...</span>
+        </div>
+        <div id="callTimer" class="text-gray-400 font-mono">00:00</div>
+    </div>
+
+    <div class="flex-1 relative p-4 flex items-center justify-center overflow-hidden">
+        <div class="w-full h-full max-w-5xl rounded-2xl bg-gray-800 border border-gray-700 flex flex-col items-center justify-center relative overflow-hidden">
+            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover absolute inset-0 hidden"></video>
+            <div id="remotePlaceholder" class="text-center z-10">
+                <div class="w-20 h-20 bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="ph ph-user text-4xl text-gray-400"></i>
+                </div>
+                <p class="text-gray-400">Камера собеседника выключена или нет подключения</p>
+            </div>
+        </div>
+
+        <div class="absolute bottom-6 right-6 w-64 aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border-2 border-gray-700 z-20">
+            <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        </div>
+    </div>
+
+    <div class="h-24 bg-gray-900 flex items-center justify-center gap-4 shrink-0">
+        <button id="toggleMicBtn" class="w-14 h-14 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-colors">
+            <i class="ph ph-microphone text-2xl"></i>
+        </button>
+        <button id="toggleCamBtn" class="w-14 h-14 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-colors">
+            <i class="ph ph-video-camera text-2xl"></i>
+        </button>
+        <button id="shareScreenBtn" class="w-14 h-14 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-colors">
+            <i class="ph ph-monitor text-2xl"></i>
+        </button>
+        <button id="endCallBtn" class="w-16 h-14 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-colors ml-4">
+            <i class="ph ph-phone-disconnect text-2xl"></i>
+        </button>
+    </div>
+</div>
+
+<script type="module" src="js/chatT.js"></script>
 </body>
 </html>
