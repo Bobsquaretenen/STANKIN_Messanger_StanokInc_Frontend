@@ -384,6 +384,10 @@ document.addEventListener('contextmenu', (e) => {
     const isOwn = activeContextMsg.userId === chatState.user.idUser;
     const isTeacher = chatState.user.role === 'teacher';
 
+    if (!isOwn && !isTeacher) {
+        return; 
+    }
+
     const editBtn = $('#ctxEditBtn');
     const readBtn = $('#ctxReadBtn');
     const delBtn = $('#ctxDeleteBtn');

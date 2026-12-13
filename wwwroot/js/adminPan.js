@@ -28,11 +28,13 @@
         return pass;
     }
 
-    // Показать модалку с паролями
     function showGeneratedPasswordsModal(data) {
         passwordsToDownload = data;
         const listEl = $('#generatedPasswordsList');
-        listEl.innerHTML = data.map(item => `<div>${item.login} — <strong>${item.password}</strong></div>`).join('');
+        
+        listEl.innerHTML = data.map(item => 
+            `<div>${escapeHtml(item.login)} — <strong>${escapeHtml(item.password)}</strong></div>`
+        ).join('');
         
         $('#generatedPasswordsModal').classList.add('visible');
     }
@@ -236,6 +238,10 @@
         $('#edit-group-name').textContent = name;
         $('#edit-group-input').value = name;
         
+        $('#edit-group-input').classList.remove('input-error');
+        $('#editGroupError').classList.add('hidden');
+        $('#editGroupError').textContent = '';
+
         let students = [];
         try {
             const res = await fetch('/api/admin/study-groups/' + encodeURIComponent(name) + '/students');
@@ -367,11 +373,58 @@
         } catch (e) {}
     };
 
-    window.saveAndReturn = async function() {
-        const newName = $('#edit-group-input').value.trim();
-        if (newName && currentGroupName && newName !== currentGroupName) {
-            logAction('edit', 'Изменена группа', currentGroupName + ' → ' + newName);
+   window.saveAndReturn = async function() {
+        const inputEl = $('#edit-group-input');
+        const errorEl = $('#editGroupError');
+        let newName = inputEl.value.trim().toUpperCase();
+        
+        inputEl.classList.remove('input-error');
+        errorEl.classList.add('hidden');
+        errorEl.textContent = '';
+
+        if (!newName) {
+            inputEl.classList.add('input-error');
+            errorEl.textContent = 'Название группы не может быть пустым.';
+            errorEl.classList.remove('hidden');
+            return;
         }
+
+        if (currentGroupName && newName !== currentGroupName) {
+            
+            if (!/^[А-Я]{3}-[0-9]{2}-[0-9]{2}$/.test(newName)) {
+                inputEl.classList.add('input-error');
+                errorEl.textContent = 'Неверный формат. Группа должна быть в формате: ИДБ-24-19';
+                errorEl.classList.remove('hidden');
+                return; 
+            }
+
+            try {
+                const res = await fetch(`/api/admin/study-groups/${encodeURIComponent(currentGroupName)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ NewName: newName })
+                });
+
+                if (!res.ok) {
+                    const errJson = await res.json();
+                    inputEl.classList.add('input-error');
+                    errorEl.textContent = errJson.error || 'Не удалось изменить группу на сервере.';
+                    errorEl.classList.remove('hidden');
+                    return;
+                }
+
+                showToast('Группа успешно изменена', 'info');
+                logAction('edit', 'Изменена группа', currentGroupName + ' → ' + newName);
+                currentGroupName = newName;
+                
+            } catch (e) {
+                inputEl.classList.add('input-error');
+                errorEl.textContent = 'Ошибка соединения с сервером.';
+                errorEl.classList.remove('hidden');
+                return;
+            }
+        }
+        
         await loadStudyGroups();
         switchTab('groups');
     };
@@ -893,6 +946,12 @@
         }
         if (!login) {
             errorEl.textContent = 'Укажите логин.';
+            errorEl.classList.remove('hidden');
+            return;
+        }
+
+        if (!/^[a-zA-Z0-9]{3,20}$/.test(login)) {
+            errorEl.textContent = 'Логин: 3-20 символов, только латиница и цифры, без пробелов и спецсимволов.';
             errorEl.classList.remove('hidden');
             return;
         }

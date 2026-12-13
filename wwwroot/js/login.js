@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!res.ok) {
-                errEl.textContent = 'Неверный логин, пароль или роль';
+                errEl.textContent = 'Неверный логин или пароль';
                 errEl.classList.remove('hidden');
                 return;
             }

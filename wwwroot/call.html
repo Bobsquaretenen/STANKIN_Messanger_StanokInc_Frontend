@@ -55,6 +55,14 @@
     <footer class="h-24 bg-[#1a1d24] border-t border-gray-800 flex items-center justify-center shrink-0 z-10">
         <div class="flex items-center gap-3 sm:gap-4 bg-gray-900/80 px-4 py-3 rounded-2xl border border-gray-700/50 shadow-2xl">
             
+            <button id="studentAttendanceBtn" title="Отметиться" class="hidden w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
+                <i class="ph ph-user-check text-xl text-green-400"></i>
+            </button>
+
+            <button id="teacherAttendanceBtn" title="Посмотреть посещаемость" class="hidden w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
+                <i class="ph ph-clipboard-text text-xl text-blue-400"></i>
+            </button>
+
             <button id="toggleMicBtn" title="Включить/выключить микрофон" class="w-12 h-12 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 shadow-md">
                 <i class="ph ph-microphone-slash text-xl text-red-400"></i>
             </button>
@@ -85,6 +93,31 @@
             </div>
         </div>
     </div>
+
+    <div id="attendanceModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4">
+        <div class="bg-[#1a1d24] rounded-[18px] shadow-2xl max-w-2xl w-full p-6 relative border border-gray-700 text-white">
+            <button onclick="closeAttendanceModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-xl text-gray-400 hover:bg-gray-800 transition-colors">✕</button>
+            <h2 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                <i class="ph ph-clipboard-text text-blue-400"></i> Посещаемость
+            </h2>
+            
+            <div class="max-h-[60vh] overflow-y-auto rounded-xl border border-gray-700">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-[#0f1115] text-xs text-gray-400 uppercase tracking-wider border-b border-gray-700">
+                            <th class="p-4 font-medium">ФИО Студента</th>
+                            <th class="p-4 font-medium text-center">Статус</th>
+                            <th class="p-4 font-medium text-right">Время отметки</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendanceTableBody" class="text-sm">
+                        <!-- Сюда JS вставит строки -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="js/call.js"></script>
 </body>
 </html>
